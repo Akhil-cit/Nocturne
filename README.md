@@ -4,13 +4,14 @@
 
 # Nocturne
 
-**A minimalist, privacy-first Windows desktop music player with real-time audio visualizations and synchronized lyrics.**
+**A minimalist, privacy-first cross-platform music player (Windows & Android) with real-time audio visualizations and synchronized lyrics.**
 
-[![Download Nocturne](https://img.shields.io/badge/Download-Nocturne%20v0.1.1-black?style=for-the-badge&logo=windows)](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.1.1)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-v0.2.0-black?style=for-the-badge&logo=windows)](https://github.com/Akhil-cit/Nocturne/releases/download/v0.2.0/Nocturne.Setup.0.2.0.exe)
+[![Download for Android](https://img.shields.io/badge/Download%20for%20Android-v0.2.0-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Akhil-cit/Nocturne/releases/download/v0.2.0/Nocturne-Android-0.2.0.apk)
 
-[![Version](https://img.shields.io/badge/Version-0.1.1--beta-18181b?style=flat-square)](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.1.1)
+[![Version](https://img.shields.io/badge/Version-0.2.0--beta-18181b?style=flat-square)](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.2.0)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-18181b?style=flat-square)](LICENSE)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%20x64-18181b?style=flat-square)](https://github.com/Akhil-cit/Nocturne/releases)
+[![Platform: Windows & Android](https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Android-18181b?style=flat-square)](https://github.com/Akhil-cit/Nocturne/releases)
 [![Electron](https://img.shields.io/badge/Electron-36-18181b?style=flat-square)](https://www.electronjs.org/)
 [![React](https://img.shields.io/badge/React-19-18181b?style=flat-square)](https://react.dev/)
 

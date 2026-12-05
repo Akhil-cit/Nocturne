@@ -1,6 +1,6 @@
 {
   "name": "nocturne",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Immersive desktop music player & visualization engine",
   "main": "dist-electron/main.js",
   "author": "Nocturne Contributors",
