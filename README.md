@@ -29,6 +29,12 @@
 |---|---|
 | ![Insights](docs/screenshots/insights.png) | ![Settings](docs/screenshots/settings.png) |
 
+### Android
+
+| Android Home | Android Spotify Lyrics |
+|---|---|
+| <img src="docs/screenshots/android/nocturne_home.png" width="260" alt="Android Home" /> | <img src="docs/screenshots/android/lyrics_spotify_following.png" width="260" alt="Android Spotify Lyrics" /> |
+
 ---
 
 ## Features
