@@ -383,7 +383,7 @@ export class PlaybackEngine extends EventTarget {
     });
 
     this.audio.addEventListener('waiting', () => {
-      if (!this.userPaused && !this.audio.paused) {
+      if (!this.userPaused && !this.audio.paused && this.audio.readyState < 3) {
         this.setStatus('buffering');
         this.emit('loading', { loading: true });
         this.scheduleStallWatchdog();
@@ -391,7 +391,7 @@ export class PlaybackEngine extends EventTarget {
     });
 
     this.audio.addEventListener('stalled', () => {
-      if (!this.userPaused && !this.audio.paused) {
+      if (!this.userPaused && !this.audio.paused && this.audio.readyState < 3) {
         this.setStatus('buffering');
         this.scheduleStallWatchdog();
       }

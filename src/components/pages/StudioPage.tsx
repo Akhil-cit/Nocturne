@@ -39,7 +39,9 @@ const LYRIC_MODES: { id: VisualizationMode; label: string }[] = [
   { id: 'floating', label: 'Floating' },
   { id: 'karaoke', label: 'Karaoke' },
   { id: 'minimal', label: 'Minimal' },
-  { id: 'orbit', label: 'Orbit' },
+  { id: 'brat', label: 'Brat' },
+  { id: 'glow-rain', label: 'Glow Rain' },
+  { id: 'messages', label: 'Messages' },
   { id: 'particle', label: 'Particle' },
   { id: 'wave', label: 'Wave' },
 ];

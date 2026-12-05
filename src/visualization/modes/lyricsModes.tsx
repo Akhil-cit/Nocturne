@@ -5,6 +5,7 @@ import { usePlayerStore } from '@/stores/playerStore';
 import { useStudioStore } from '@/stores/studioStore';
 import type { VisualizationMode } from '@/stores/uiStore';
 import { clamp } from '../constellation/effects';
+import { GLOW_RAIN_FRAGMENT_SHADER, GLOW_RAIN_VERTEX_SHADER } from './GlowRainShader';
 
 export interface LyricsModeProps {
   accentColor?: string;
@@ -270,54 +271,354 @@ export const MinimalLyricsMode: React.FC<LyricsModeProps> = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 5. ORBIT MODE                                                              */
+/* 5. BRAT MODE (Acid lime Charli XCX-inspired kinetic word display)          */
 /* -------------------------------------------------------------------------- */
-export const OrbitLyricsMode: React.FC<LyricsModeProps> = ({
-  accentColor = '#a5b4fc',
-}) => {
-  const { currentLyricLine, currentLyricWord, words, fontFamily } = useActiveLyricsData();
-  const count = Math.max(1, words.length);
+export const BratLyricsMode: React.FC<LyricsModeProps> = () => {
+  const { currentLyricWord, words, fontFamily } = useActiveLyricsData();
   const activeIdx = currentLyricWord >= 0 ? currentLyricWord : 0;
+  const visibleWords = words.slice(0, Math.max(1, activeIdx + 1));
 
   return (
     <div
-      className="relative flex h-full w-full items-center justify-center overflow-hidden select-none"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden select-none rounded-2xl"
+      style={{ backgroundColor: '#8ACE00', fontFamily }}
+    >
+      <div className="max-w-3xl px-10 text-center">
+        <p
+          className="text-4xl md:text-6xl font-bold tracking-tight lowercase leading-tight text-black"
+          style={{ filter: 'blur(0.4px)' }}
+        >
+          {visibleWords.map((w) => w.text).join(' ')}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 5b. GLOW RAIN DROP MODE (WebGL2 Lens Distortion + Refractive Raindrops)    */
+/* -------------------------------------------------------------------------- */
+function hexToRgbVec3(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [1.0, 0.36, 0.66];
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  return [
+    Number.isFinite(r) ? r : 1.0,
+    Number.isFinite(g) ? g : 0.36,
+    Number.isFinite(b) ? b : 0.66,
+  ];
+}
+
+export const GlowRainLyricsMode: React.FC<LyricsModeProps> = ({
+  accentColor = '#ff5ca8',
+}) => {
+  const { currentLyricLine, currentLyricWord, words } = useActiveLyricsData();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textureDirtyRef = useRef(true);
+  const accentRef = useRef(accentColor);
+  accentRef.current = accentColor;
+
+  const activeIdx = currentLyricWord >= 0 ? currentLyricWord : 0;
+  const revealedWords = useMemo(
+    () => words.slice(0, Math.max(1, activeIdx + 1)),
+    [words, activeIdx]
+  );
+
+  // Rasterize stacked Coolvetica lyrics to offscreen 16:9 canvas (prevents horizontal stretching)
+  useEffect(() => {
+    let textCanvas = textCanvasRef.current;
+    if (!textCanvas) {
+      textCanvas = document.createElement('canvas');
+      textCanvas.width = 1600;
+      textCanvas.height = 900;
+      textCanvasRef.current = textCanvas;
+    }
+    const ctx = textCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = textCanvas.width;
+    const h = textCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (revealedWords.length > 0) {
+      // Group words into natural short lines (max ~15 chars) instead of 1 word per line
+      const groupedLines: { text: string; isActive: boolean }[] = [];
+      let currentLine = '';
+      let lineHasActive = false;
+
+      revealedWords.forEach((word, idx) => {
+        const isWordActive = idx === activeIdx;
+        if (!currentLine) {
+          currentLine = word.text;
+          lineHasActive = isWordActive;
+        } else if (currentLine.length + 1 + word.text.length <= 15) {
+          currentLine += ' ' + word.text;
+          if (isWordActive) lineHasActive = true;
+        } else {
+          groupedLines.push({ text: currentLine, isActive: lineHasActive });
+          currentLine = word.text;
+          lineHasActive = isWordActive;
+        }
+      });
+      if (currentLine) {
+        groupedLines.push({ text: currentLine, isActive: lineHasActive });
+      }
+
+      const count = groupedLines.length;
+      const fontSize = count > 4 ? 76 : count > 2 ? 92 : 112;
+      const lineHeight = fontSize * 1.08;
+      const totalH = count * lineHeight;
+      const startY = (h - totalH) * 0.5 + lineHeight * 0.5;
+
+      const [ar, ag, ab] = hexToRgbVec3(accentColor);
+      const brightR = Math.round((ar * 0.65 + 0.35) * 255);
+      const brightG = Math.round((ag * 0.65 + 0.35) * 255);
+      const brightB = Math.round((ab * 0.65 + 0.35) * 255);
+      const activeFill = `rgb(${brightR}, ${brightG}, ${brightB})`;
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${fontSize}px "Coolvetica", "Inter", "Noto Sans Tamil", "Nirmala UI", sans-serif`;
+
+      groupedLines.forEach((line, idx) => {
+        const y = startY + idx * lineHeight;
+        ctx.save();
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = line.isActive ? 14 : 8;
+        ctx.fillStyle = line.isActive ? activeFill : accentColor;
+        ctx.globalAlpha = line.isActive ? 1.0 : 0.72;
+        ctx.fillText(line.text, w * 0.5, y, w * 0.8);
+        ctx.restore();
+      });
+    }
+
+    textureDirtyRef.current = true;
+  }, [revealedWords, activeIdx, accentColor, currentLyricLine]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false });
+    if (!gl) return;
+
+    const compile = (type: number, src: string) => {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      return shader;
+    };
+
+    const vs = compile(gl.VERTEX_SHADER, GLOW_RAIN_VERTEX_SHADER);
+    const fs = compile(gl.FRAGMENT_SHADER, GLOW_RAIN_FRAGMENT_SHADER);
+    if (!vs || !fs) return;
+
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+    const aPos = gl.getAttribLocation(program, 'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+    const uRes = gl.getUniformLocation(program, 'u_resolution');
+    const uTime = gl.getUniformLocation(program, 'u_time');
+    const uEnergy = gl.getUniformLocation(program, 'u_energy');
+    const uAccent = gl.getUniformLocation(program, 'u_accent');
+    const uFlicker = gl.getUniformLocation(program, 'u_flicker');
+    const uShake = gl.getUniformLocation(program, 'u_shake');
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let smoothedEnergy = 0;
+
+    const render = (now: number) => {
+      rafId = requestAnimationFrame(render);
+      if (document.hidden) {
+        lastTime = now;
+        return;
+      }
+
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      elapsed += dt;
+
+      if (textureDirtyRef.current && textCanvasRef.current) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          textCanvasRef.current
+        );
+        textureDirtyRef.current = false;
+      }
+
+      const bass = audioAnalyzer.getBassEnergy();
+      const mid = audioAnalyzer.getMidEnergy();
+      const rawEnergy = clamp((bass * 0.6 + mid * 0.4) * 1.2, 0, 1);
+      smoothedEnergy += (rawEnergy - smoothedEnergy) * 0.12;
+
+      const flicker = 0.95 + 0.05 * Math.sin(elapsed * 2.1);
+      const shakeAmp = 0.0008 + smoothedEnergy * 0.0012;
+      const sx = Math.sin(elapsed * 5.1) * shakeAmp;
+      const sy = Math.cos(elapsed * 4.3) * shakeAmp * 0.7;
+      const [ar, ag, ab] = hexToRgbVec3(accentRef.current || '#ff5ca8');
+
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform1f(uTime, elapsed);
+      gl.uniform1f(uEnergy, smoothedEnergy);
+      gl.uniform3f(uAccent, ar, ag, ab);
+      gl.uniform1f(uFlicker, flicker);
+      gl.uniform2f(uShake, sx, sy);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      gl.deleteTexture(tex);
+      gl.deleteBuffer(buf);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    };
+  }, []);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden select-none">
+      <canvas ref={canvasRef} className="h-full w-full block" />
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 5c. MESSAGES MODE (Immersive iMessage-style conversation viewport)         */
+/* -------------------------------------------------------------------------- */
+export const MessagesLyricsMode: React.FC<LyricsModeProps> = ({
+  accentColor = '#3b82f6',
+}) => {
+  const { lines, currentLyricLine, currentLyricWord, words, fontFamily } = useActiveLyricsData();
+  const hasActiveLine = currentLyricLine >= 0 && currentLyricLine < lines.length;
+  const start = Math.max(0, (hasActiveLine ? currentLyricLine : 0) - 5);
+  const end = hasActiveLine ? Math.min(lines.length, currentLyricLine + 1) : 0;
+  const visibleLines = lines.slice(start, end);
+
+  return (
+    <div
+      className="relative flex h-full w-full flex-col items-center justify-end overflow-hidden select-none pt-20 pb-32 px-6"
       style={{ fontFamily }}
     >
-      {/* Orbital ring */}
       <div
-        className="pointer-events-none absolute h-[340px] w-[540px] rounded-full border border-white/10"
-        style={{ boxShadow: `0 0 80px -20px ${accentColor}` }}
-      />
+        className="flex w-full max-w-2xl flex-col justify-end gap-3 overflow-hidden"
+        style={{
+          maskImage: 'linear-gradient(to bottom, transparent 0%, black 8%, black 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 8%, black 100%)',
+        }}
+      >
+        {visibleLines.map((line, offset) => {
+          const idx = start + offset;
+          const isRight = idx % 2 === 1;
+          const isActive = idx === currentLyricLine;
+          const age = currentLyricLine - idx;
+          const opacity = isActive ? 1 : Math.max(0.55, 0.92 - age * 0.08);
+          const displayText =
+            isActive && words.length > 0 && currentLyricWord >= 0
+              ? words
+                  .slice(0, Math.min(words.length, currentLyricWord + 1))
+                  .map((w) => w.text)
+                  .join(' ')
+              : line.text;
 
-      {words.map((word, idx) => {
-        const rel = idx - activeIdx;
-        const angle = (rel / count) * Math.PI * 2 + Math.PI * 0.5;
-        const rx = 250;
-        const ry = 145;
-        const x = Math.cos(angle) * rx;
-        const y = Math.sin(angle) * ry;
-        const depth = (Math.sin(angle) + 1) * 0.5; // 1 at front/bottom, 0 at back/top
-        const isActive = idx === activeIdx;
+          return (
+            <div
+              key={`${idx}-${line.text.slice(0, 12)}`}
+              className={`flex w-full ${isRight ? 'justify-end' : 'justify-start'} transition-all duration-300 ease-out`}
+              style={{
+                opacity,
+                transform: `translateY(${isActive ? 0 : -2}px) scale(${isActive ? 1 : 0.985})`,
+              }}
+            >
+              <div
+                className={`relative max-w-[78%] px-5 py-3 text-lg md:text-xl font-medium leading-relaxed shadow-lg backdrop-blur-md transition-all duration-200 ${
+                  isRight
+                    ? 'rounded-2xl rounded-br-sm text-white'
+                    : 'rounded-2xl rounded-bl-sm text-white/95 border border-white/10'
+                }`}
+                style={{
+                  backgroundColor: isRight
+                    ? `${accentColor}cc`
+                    : 'rgba(255, 255, 255, 0.12)',
+                  boxShadow: isActive
+                    ? `0 8px 30px -6px ${isRight ? accentColor : 'rgba(0,0,0,0.45)'}`
+                    : '0 4px 14px rgba(0,0,0,0.25)',
+                }}
+              >
+                <span className="break-words">{displayText}</span>
+              </div>
+            </div>
+          );
+        })}
 
-        return (
-          <span
-            key={`${currentLyricLine}-${idx}`}
-            className="absolute transition-all duration-500 ease-out"
-            style={{
-              transform: `translate(${x}px, ${y}px) scale(${isActive ? 1.45 : 0.7 + depth * 0.35})`,
-              opacity: isActive ? 1 : 0.22 + depth * 0.45,
-              color: '#ffffff',
-              fontSize: isActive ? '1.85rem' : '1.05rem',
-              fontWeight: isActive ? 600 : 400,
-              textShadow: isActive ? `0 0 24px ${accentColor}` : 'none',
-              zIndex: isActive ? 20 : Math.round(depth * 10),
-            }}
+        {/* Subtle typing indicator during instrumental/vocal gaps or between lines */}
+        {(!hasActiveLine || currentLyricLine < lines.length - 1) && (
+          <div
+            className={`flex w-full ${
+              (currentLyricLine + 1) % 2 === 1 ? 'justify-end' : 'justify-start'
+            } transition-opacity duration-300`}
           >
-            {word.text}
-          </span>
-        );
-      })}
+            <div className="flex items-center gap-1.5 rounded-2xl bg-white/10 border border-white/10 px-4 py-3 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-white/60 animate-pulse" />
+              <span
+                className="h-2 w-2 rounded-full bg-white/60 animate-pulse"
+                style={{ animationDelay: '150ms' }}
+              />
+              <span
+                className="h-2 w-2 rounded-full bg-white/60 animate-pulse"
+                style={{ animationDelay: '300ms' }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
@@ -566,8 +867,12 @@ export function renderLyricsMode(
       return <KaraokeLyricsMode accentColor={accentColor} />;
     case 'minimal':
       return <MinimalLyricsMode accentColor={accentColor} />;
-    case 'orbit':
-      return <OrbitLyricsMode accentColor={accentColor} />;
+    case 'brat':
+      return <BratLyricsMode accentColor={accentColor} />;
+    case 'glow-rain':
+      return <GlowRainLyricsMode accentColor={accentColor} />;
+    case 'messages':
+      return <MessagesLyricsMode accentColor={accentColor} />;
     case 'particle':
       return <ParticleLyricsMode accentColor={accentColor} />;
     case 'wave':

@@ -441,6 +441,17 @@ export const useImportStore = create<ImportStoreState>((set, get) => ({
 
     await saveImportCheckpoint(null);
     set({ lastSavedPlaylistId: targetId, savedCheckpoint: null });
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification('Playlist Imported', {
+          body: `Added ${tracksToSave.length} tracks to "${destinationPlaylistName.trim() || preview.title || 'Imported Playlist'}".`,
+        });
+      } catch {
+        // ignore notification errors in headless/test environments
+      }
+    }
+
     return targetId;
   },
 

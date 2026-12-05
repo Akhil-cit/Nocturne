@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Disc, ListMusic, Music, Search, User, X } from 'lucide-react';
+import { Clock, Disc, ListMusic, Music, Search, Sparkles, Trash2, User, X } from 'lucide-react';
 import { librarySuggestions } from '@/services/music/libraryDiscovery';
 import { useLibraryStore } from '@/stores/libraryStore';
 import TrackList from '@/components/ui/TrackList';
@@ -23,6 +23,30 @@ const PROVIDER_FILTERS: { id: ProviderFilter; label: string }[] = [
   { id: 'commons', label: 'Commons' },
 ];
 
+const RECENT_SEARCHES_KEY = 'nocturne_recent_searches';
+
+const BROWSE_CATEGORIES = [
+  { id: 'trending', label: 'Trending', query: 'Trending Hits', gradient: 'from-rose-500/30 to-orange-500/20' },
+  { id: 'bollywood', label: 'Bollywood', query: 'Bollywood Hits', gradient: 'from-amber-500/30 to-red-500/20' },
+  { id: 'pop', label: 'Pop', query: 'Pop Hits', gradient: 'from-sky-500/30 to-indigo-500/20' },
+  { id: 'hiphop', label: 'Hip-Hop', query: 'Hip Hop', gradient: 'from-purple-500/30 to-pink-500/20' },
+  { id: 'indie', label: 'Indie', query: 'Indie Chill', gradient: 'from-emerald-500/30 to-teal-500/20' },
+  { id: 'lofi', label: 'Lo-Fi', query: 'Lo-Fi Beats', gradient: 'from-indigo-500/30 to-slate-500/20' },
+  { id: 'tamil', label: 'Tamil', query: 'Tamil Hits', gradient: 'from-cyan-500/30 to-blue-500/20' },
+  { id: 'punjabi', label: 'Punjabi', query: 'Punjabi Hits', gradient: 'from-yellow-500/30 to-amber-500/20' },
+];
+
+function loadRecentSearches(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function SearchPage() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,6 +65,43 @@ export function SearchPage() {
   const refreshHealth = useProviderStore((s) => s.refreshHealth);
   const fullTracksOnly = useProviderStore((s) => s.fullTracksOnly);
   const setFullTracksOnly = useProviderStore((s) => s.setFullTracksOnly);
+
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
+
+  const saveRecentSearch = (query: string) => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [trimmed, ...prev.filter((q) => q.toLowerCase() !== trimmed.toLowerCase())].slice(0, 10);
+      try {
+        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota
+      }
+      return next;
+    });
+  };
+
+  const removeRecentSearch = (query: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((q) => q !== query);
+      try {
+        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(RECENT_SEARCHES_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
   const enabled = useProviderStore((s) => s.enabledProviders);
   const priority = useProviderStore((s) => s.providerPriority);
@@ -180,6 +241,11 @@ export function SearchPage() {
             autoComplete="off"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchQuery.trim()) {
+                saveRecentSearch(searchQuery);
+              }
+            }}
             placeholder="Search tracks, artists, albums, or playlists..."
             aria-label="Search music"
             className="w-full h-13 pl-12 pr-11 rounded-2xl bg-white/[0.05] backdrop-blur-xl border border-white/10 text-base text-white placeholder:text-white/35 focus:outline-none focus:border-white/25 focus:bg-white/[0.07] transition-all"
@@ -302,11 +368,82 @@ export function SearchPage() {
         </div>
       )}
 
-      {/* Empty Query State */}
+      {/* Empty Query State: Recent Searches, Browse Categories & History Recommendations */}
       {!searchQuery.trim() && !isSearching && (
-        <div className="py-20 text-center text-white/40">
-          <Search className="w-10 h-10 mx-auto mb-3 opacity-35" />
-          <p className="text-sm">Start typing to search your music library and providers.</p>
+        <div className="space-y-10">
+          {recentSearches.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-white/50" />
+                  Recent Searches
+                </h2>
+                <button
+                  type="button"
+                  onClick={clearRecentSearches}
+                  className="text-xs text-white/45 hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Clear all
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recentSearches.map((q) => (
+                  <div
+                    key={q}
+                    className="group flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full bg-white/[0.05] border border-white/10 hover:bg-white/[0.1] transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery(q)}
+                      className="text-xs text-white/80 hover:text-white cursor-pointer"
+                    >
+                      {q}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeRecentSearch(q)}
+                      aria-label={`Remove ${q}`}
+                      className="p-0.5 rounded-full text-white/35 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold text-white">Browse Categories</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {BROWSE_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    saveRecentSearch(cat.query);
+                    setSearchQuery(cat.query);
+                  }}
+                  className={`relative overflow-hidden rounded-xl p-4 text-left bg-gradient-to-br ${cat.gradient} border border-white/10 hover:border-white/25 transition-all cursor-pointer group`}
+                >
+                  <span className="text-sm font-semibold text-white group-hover:translate-x-0.5 transition-transform inline-block">
+                    {cat.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {(recent.length > 0 || favorites.length > 0) && (
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-white/50" />
+                From Your Listening History
+              </h2>
+              <TrackList tracks={[...recent, ...favorites].slice(0, 6)} />
+            </section>
+          )}
         </div>
       )}
 

@@ -14,6 +14,7 @@ import {
   Search,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { HorizontalCarousel } from '@/components/ui/HorizontalCarousel';
 import { musicProviderManager } from '@/services/music/provider';
 import type { Track } from '@/services/music/types';
 import { useImportStore } from '@/stores/importStore';
@@ -261,7 +262,7 @@ export function HomePage() {
                 </button>
               </div>
 
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <HorizontalCarousel ariaLabel="Recently Played" className="pb-2">
                 {recentTracks.slice(0, 12).map((track, index) => (
                   <button
                     key={track.id}
@@ -294,7 +295,7 @@ export function HomePage() {
                     </p>
                   </button>
                 ))}
-              </div>
+              </HorizontalCarousel>
             </section>
           )}
 

@@ -83,7 +83,7 @@ export const BUILTIN_PRESETS: VisualizationPreset[] = [
     id: 'builtin:interstellar',
     name: 'Interstellar',
     builtIn: true,
-    visualizationMode: 'orbit',
+    visualizationMode: 'constellation',
     backgroundMode: 'nebula',
     palette: ['#818cf8', '#38bdf8', '#f59e0b'],
     fontFamily: DEFAULT_SANS,
