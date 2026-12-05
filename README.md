@@ -44,7 +44,7 @@
 - **Lyrics Translation**: On-demand **Original**, **Original + English**, and **English Only** translation using MyMemory's public API with local caching and `.lrc` timing offset (`-0.1s` / `+0.1s`).
 
 ### Visualizations, Player & Desktop
-- **Visualization Modes**: Constellation, Cinematic, Floating, Karaoke, Minimal, Orbit, Particle, Wave, and Spotify.
+- **Visualization Modes**: Constellation, Cinematic, Floating, Karaoke, Minimal, Brat, Glow Rain, Messages, Particle, Wave, and Spotify.
 - **Audio & Playback Controls**: Web Audio equalizer, configurable transition preferences (Crossfade / Gapless), Sleep Timer, Floating Mini Player (PiP) with synced scrolling lyrics, and Windows Taskbar Thumbnail Toolbar controls.
 - **Listening Insights & Wrapped**: Local-only analytics tracking elapsed playback time, peak hours, top tracks/artists, and Nocturne Wrapped summary cards.
 
@@ -52,9 +52,14 @@
 
 ## Windows Installation
 
-1. Download **`Nocturne Setup 0.1.1.exe`** from [GitHub Releases](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.1.1).
+1. Download **`Nocturne.Setup.0.2.0.exe`** from [GitHub Releases](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.2.0).
 2. Run the installer (per-user NSIS installation; admin rights are not required unless installing system-wide).
 3. If Windows SmartScreen warns about an unsigned executable, click **More info** -> **Run anyway**.
+
+## Android Installation
+
+1. Download **`Nocturne-Android-0.2.0.apk`** from [GitHub Releases](https://github.com/Akhil-cit/Nocturne/releases/tag/v0.2.0).
+2. Open the `.apk` on your Android device and allow installation from your browser/file manager if prompted.
 
 Verify integrity against `SHA256SUMS.txt` attached to the release.
 
